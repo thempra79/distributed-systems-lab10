@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tickets-server
+  template:
+    metadata:
+      labels:
+        app: tickets-server
+    spec:
+      containers:
+        - name: server
+          image: tickets-server:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ASPNETCORE_URLS
+              value: "http://+:8080"
+            - name: CI_BUILD
+              value: "manual"
+            - name: APP_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: tickets-config
+                  key: APP_MODE
+            - name: DELAY_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: tickets-config
+                  key: DELAY_MS
+            - name: SQL_SERVER
+              valueFrom:
+                configMapKeyRef:
+                  name: tickets-config
+                  key: SQL_SERVER
+            - name: SQL_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: tickets-config
+                  key: SQL_PORT
+            - name: SQL_PRIMARY_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: tickets-config
+                  key: SQL_PRIMARY_DB
+            - name: SQL_REPLICA_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: tickets-config
+                  key: SQL_REPLICA_DB
+            - name: SQL_USER
+              value: "sa"
+            - name: SQL_PASSWORD
+              value: "Lab9_Strong_Pass!"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 12

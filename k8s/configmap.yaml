@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tickets-config
+data:
+  APP_MODE: "kubernetes"
+  DELAY_MS: "50"
+  SQL_SERVER: "sqlserver"
+  SQL_PORT: "1433"
+  SQL_PRIMARY_DB: "TicketsLab9_Primary"
+  SQL_REPLICA_DB: "TicketsLab9_Replica"
