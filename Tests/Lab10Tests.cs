@@ -16,7 +16,8 @@ public class Lab10Tests
         string path = Path.Combine(root, "Jenkinsfile");
 
         // Файл pipeline должен существовать
-        Assert.True(File.Exists(path));
+        //Assert.True(File.Exists(path));
+    Assert.True(false); // временно для демо падения Test
 
         // Читаем содержимое для проверки стадий и команд
         string text = File.ReadAllText(path);
