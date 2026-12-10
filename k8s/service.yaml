@@ -1,12 +1,29 @@
+# =============================================================================
+# ЛР9 — Service: постоянный «вход» к Pod сервера
+#
+# Проблема: Pod могут пересоздаваться, у них меняется IP.
+# Клиенту неудобно каждый раз искать новый адрес.
+#
+# Service = стабильное имя + свой IP внутри кластера.
+# Он сам находит Pod по меткам (selector) и пересылает на них трафик.
+#
+# С твоего Windows в кластер обычно так:
+#   kubectl port-forward service/tickets-server 8080:8080
+# потом клиент ходит на http://localhost:8080
+# =============================================================================
+
 apiVersion: v1
-kind: Service
+kind: Service              # тип объекта: сетевая точка входа
 metadata:
-  name: tickets-server
+  name: tickets-server     # имя Service (для port-forward и DNS внутри кластера)
 spec:
+  # ClusterIP = доступен изнутри кластера. Снаружи напрямую не торчит в интернет
   type: ClusterIP
   selector:
+    # Какие Pod обслуживать: те, у кого label app=tickets-server
+    # Эта метка ОБЯЗАНА совпасть с labels в deployment.yaml
     app: tickets-server
   ports:
-    - port: 8080
-      targetPort: 8080
+    - port: 8080           # порт самого Service (на него стучатся внутри кластера)
+      targetPort: 8080     # порт внутри контейнера, куда переслать (ASP.NET)
       protocol: TCP

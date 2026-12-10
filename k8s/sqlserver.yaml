@@ -1,59 +1,82 @@
+# =============================================================================
+# ЛР9 — SQL Server внутри Kubernetes
+#
+# В одном файле ТРИ объекта (разделитель ---):
+#   1) PVC        — «дай мне постоянный диск под файлы БД»
+#   2) Deployment — сам Pod с официальным образом SQL Server
+#   3) Service    — DNS-имя "sqlserver", чтобы другие Pod ходили на БД по имени
+#
+# Сервер приложения в ConfigMap имеет SQL_SERVER: "sqlserver" — это как раз Service ниже.
+# =============================================================================
+
+# ----- 1. PVC: постоянное место на диске -----
+# Без PVC данные SQL жили бы только пока жив Pod. Пересоздали Pod — БД пустая.
 apiVersion: v1
-kind: PersistentVolumeClaim
+kind: PersistentVolumeClaim   # заявка: «хочу том такого размера»
 metadata:
-  name: mssql-pvc
+  name: mssql-pvc             # имя; Deployment ниже ссылается на него
 spec:
   accessModes:
+    # ReadWriteOnce = один узел кластера может монтировать том на запись
+    # Для одного SQL Pod этого достаточно
     - ReadWriteOnce
   resources:
     requests:
-      storage: 2Gi
+      storage: 2Gi            # просим минимум 2 гигабайта
+
 ---
+# ----- 2. Deployment: контейнер SQL -----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sqlserver
 spec:
-  replicas: 1
+  replicas: 1                 # одна копия SQL (для лабы хватает)
   selector:
     matchLabels:
       app: sqlserver
   template:
     metadata:
       labels:
-        app: sqlserver
+        app: sqlserver        # метка для selector и для Service
     spec:
       containers:
         - name: sqlserver
+          # Готовый образ Microsoft — свой Dockerfile для SQL не пишем
           image: mcr.microsoft.com/mssql/server:2022-latest
           ports:
             - containerPort: 1433
           env:
             - name: ACCEPT_EULA
-              value: "Y"
+              value: "Y"      # без согласия с лицензией образ не стартует
             - name: MSSQL_SA_PASSWORD
               value: "Lab9_Strong_Pass!"
+          # Примонтировать диск внутрь контейнера в папку данных SQL
           volumeMounts:
             - name: mssql-data
               mountPath: /var/opt/mssql
+          # SQL ест много памяти — задаём минимум и потолок
           resources:
             requests:
-              memory: "1Gi"
+              memory: "1Gi"   # хотя бы 1 ГБ
             limits:
-              memory: "2Gi"
+              memory: "2Gi"   # не больше 2 ГБ
       volumes:
         - name: mssql-data
           persistentVolumeClaim:
-            claimName: mssql-pvc
+            claimName: mssql-pvc   # тот PVC из начала файла
+
 ---
+# ----- 3. Service: имя "sqlserver" для других Pod -----
 apiVersion: v1
 kind: Service
 metadata:
+  # Именно это имя пишут в ConfigMap как SQL_SERVER
   name: sqlserver
 spec:
-  type: ClusterIP
+  type: ClusterIP             # доступен внутри кластера
   selector:
-    app: sqlserver
+    app: sqlserver            # слать трафик на Pod SQL с этой меткой
   ports:
     - port: 1433
       targetPort: 1433

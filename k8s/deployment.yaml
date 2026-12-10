@@ -1,66 +1,97 @@
+# =============================================================================
+# ЛР9 — Deployment: «держи N копий моего сервера»
+#
+# Pod = один запущенный экземпляр (обычно один контейнер с нашим образом).
+# Deployment = контроллер: смотрит, сколько Pod сейчас есть, и доводит до replicas.
+# Удалил Pod руками → Kubernetes создаст новый. Упал → тоже поднимет.
+#
+# Масштабирование:
+#   kubectl scale deployment tickets-server --replicas=3
+# =============================================================================
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: tickets-server
+  name: tickets-server     # имя объекта (kubectl get deploy tickets-server)
 spec:
-  replicas: 1
+  replicas: 1              # желаемое число Pod прямо сейчас
+
   selector:
     matchLabels:
+      # Deployment управляет только теми Pod, у которых такая метка
       app: tickets-server
+
+  # template = «чертёж» Pod. Из него Kubernetes штампует экземпляры
   template:
     metadata:
       labels:
+        # Метка на каждом Pod. Нужна и Deployment, и Service (должна совпасть!)
         app: tickets-server
     spec:
       containers:
-        - name: server
-          image: tickets-server:1.0
+        - name: server                 # имя контейнера внутри Pod
+          image: tickets-server:1.0    # какой Docker-образ запускать (собери локально заранее)
+          # Если образ уже есть на машине — не качать с интернета
           imagePullPolicy: IfNotPresent
           ports:
+            # Порт процесса ВНУТРИ контейнера. Это НЕ проброс на Windows
             - containerPort: 8080
+
+          # Переменные окружения = то, что C# читает через Environment.GetEnvironmentVariable
           env:
             - name: ASPNETCORE_URLS
-              value: "http://+:8080"
-            - name: CI_BUILD
-              value: "manual"
+              value: "http://+:8080"   # слушать все интерфейсы Pod на 8080
+
+            # valueFrom + configMapKeyRef = «возьми значение из ConfigMap, не пиши его тут»
             - name: APP_MODE
               valueFrom:
                 configMapKeyRef:
-                  name: tickets-config
-                  key: APP_MODE
+                  name: tickets-config # имя ConfigMap из configmap.yaml
+                  key: APP_MODE        # какой ключ из секции data:
+
             - name: DELAY_MS
               valueFrom:
                 configMapKeyRef:
                   name: tickets-config
                   key: DELAY_MS
+
             - name: SQL_SERVER
               valueFrom:
                 configMapKeyRef:
                   name: tickets-config
-                  key: SQL_SERVER
+                  key: SQL_SERVER      # получится строка "sqlserver"
+
             - name: SQL_PORT
               valueFrom:
                 configMapKeyRef:
                   name: tickets-config
                   key: SQL_PORT
+
             - name: SQL_PRIMARY_DB
               valueFrom:
                 configMapKeyRef:
                   name: tickets-config
                   key: SQL_PRIMARY_DB
+
             - name: SQL_REPLICA_DB
               valueFrom:
                 configMapKeyRef:
                   name: tickets-config
                   key: SQL_REPLICA_DB
+
+            # Логин/пароль для SQL (в лабе прямо здесь; в проде лучше Secret)
             - name: SQL_USER
               value: "sa"
             - name: SQL_PASSWORD
               value: "Lab9_Strong_Pass!"
+
+          # readinessProbe = «готов ли Pod принимать запросы?»
+          # Kubernetes периодически дергает GET /health.
+          # Пока не OK — трафик на этот Pod не пускают (Service его обходит).
           readinessProbe:
             httpGet:
-              path: /health
+              path: /health            # наш endpoint в Program.cs
               port: 8080
-            initialDelaySeconds: 20
-            periodSeconds: 10
-            failureThreshold: 12
+            initialDelaySeconds: 20    # первые 20 сек не проверять (ждём старт приложения и SQL)
+            periodSeconds: 10          # потом проверка каждые 10 сек
+            failureThreshold: 12       # столько провалов подряд → Pod считается NotReady

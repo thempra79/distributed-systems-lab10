@@ -1,11 +1,25 @@
-apiVersion: v1
-kind: ConfigMap
+# =============================================================================
+# ЛР9 — ConfigMap: «записная книжка» с настройками для Pod
+#
+# Зачем: передать серверу APP_MODE, адрес БД и т.д. БЕЗ пересборки Docker-образа.
+# Меняешь значение здесь → kubectl apply → контейнер получает новые переменные окружения.
+#
+# Как доходит до C#:
+#   этот файл → Deployment (configMapKeyRef) → env внутри контейнера → Environment.Get...
+#
+# Сюда кладут НЕсекретные данные. Пароли в учебной работе часто пишут прямо в Deployment;
+# в реальной жизни для паролей лучше Secret.
+# =============================================================================
+
+apiVersion: v1          # какую «версию языка» Kubernetes использовать для этого объекта
+kind: ConfigMap         # тип объекта: карта настроек (ключ → значение)
 metadata:
-  name: tickets-config
-data:
-  APP_MODE: "kubernetes"
-  DELAY_MS: "50"
-  SQL_SERVER: "sqlserver"
+  name: tickets-config  # имя объекта. На него ссылается deployment.yaml
+data:                   # сами настройки (все значения — строки)
+  APP_MODE: "kubernetes"              # сервер пишет в лог: Application mode: kubernetes
+  DELAY_MS: "50"                      # задержка в бизнес-логике (как в ЛР8)
+  SQL_SERVER: "sqlserver"             # имя Service БД в кластере. НЕ localhost!
+                                      # localhost внутри Pod = сам Pod сервера, а не SQL
   SQL_PORT: "1433"
   SQL_PRIMARY_DB: "TicketsLab9_Primary"
   SQL_REPLICA_DB: "TicketsLab9_Replica"
