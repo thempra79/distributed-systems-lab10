@@ -10,8 +10,8 @@ public class Lab10Tests
         string root = FindLabRoot();
         string path = Path.Combine(root, "Jenkinsfile");
 
-         Assert.True(File.Exists(path));
-        //Assert.True(false);
+       //Assert.True(File.Exists(path));
+        Assert.True(false);
         string text = File.ReadAllText(path);
 
         Assert.Contains("stage('Checkout')", text);
