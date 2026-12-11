@@ -13,9 +13,7 @@ public class Lab10Tests
        // Assert.True(File.Exists(path));
 Assert.True(false);
         string text = File.ReadAllText(path);
-//git add Tests\Lab10Tests.cs
-//git commit -m "demo: restore tests"
-//git push
+
         Assert.Contains("stage('Checkout')", text);
         Assert.Contains("stage('Restore')", text);
         Assert.Contains("stage('Build')", text);
